@@ -302,3 +302,16 @@ Released under the **MIT License** (see [`LICENSE`](LICENSE)). Submodules and th
 ---
 
 *Maintainer: [Zijian Yu](https://github.com/yzj2019). Issues and pull requests welcome.*
+## ScanNet40 reference reproduction scaffold (experimental)
+
+This is a newly implemented PTv3 click-conditioned cosine-mask baseline, **not** the original ClickSeg3D architecture or Table 1 protocol. It does not reproduce the reported 71.6% by construction. Existing Agile3D code is unchanged. The five files are a standalone reference workflow, not a repair of the legacy Mask3dSegmentor.
+
+Prepare `DATA/train/scene*/` and `DATA/val/scene*/` with aligned `coord.npy`, `color.npy` (RGB 0–255), `segment40.npy` (zero-based NYU40, -1 ignored), and `instance.npy` (-1 ignored). The original preprocessing does not create segment40; use your separate NYU40 adapter. Use official ScanNet splits. All nonignored instances are included; no paper-specific filtering is claimed. Features are RGB and XYZ; verify this and the backbone config against your official checkpoint. The checkpoint loader rejects missing or shape-incompatible backbone tensors. Adjust config to match the official PTv3 configuration before training.
+
+```bash
+bash scripts/train_multi_scannet40.sh --data-root DATA --checkpoint PTv3.pth --output reference.pth
+bash scripts/eval_multi_scannet40.sh --data-root DATA --checkpoint reference.pth
+bash scripts/eval_multi_scannet40.sh --data-root DATA --checkpoint reference.pth --scene scene0000_00
+```
+
+The last command is an example; replace the scene ID with an existing validation scene. Each scene is encoded once, and independent masks are computed for its valid instances (no joint decoder). Initial clicks are nearest to instance centroids; subsequent clicks are nearest to the centroid of the larger false-positive/false-negative set. Perfect masks retain their score. Metrics are pooled per-instance IoU at 1/3/5/7/10 rounds. No paper-specific mask matching or filtering is claimed. Training uses one initial click, one scene per step, AdamW and illustrative hyperparameters. GPU memory depends on scene size. CUDA runtime and checkpoint compatibility have not been tested.
